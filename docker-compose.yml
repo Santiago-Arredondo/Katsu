@@ -1,0 +1,25 @@
+# Base de datos PostgreSQL para desarrollo local.
+#   docker compose up -d      → levanta Postgres en localhost:5433
+# Usa el puerto 5433 para no chocar con un PostgreSQL instalado en el equipo.
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: katsu-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: katsu
+      POSTGRES_PASSWORD: katsu
+      POSTGRES_DB: katsu
+    ports:
+      - "5433:5432"
+    volumes:
+      - katsu-db-data:/var/lib/postgresql
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U katsu -d katsu"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  katsu-db-data:

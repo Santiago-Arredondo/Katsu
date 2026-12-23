@@ -1,0 +1,185 @@
+// Modelo de datos de Katsu Sushi & Poke.
+// Convenciones:
+//  - Dinero en pesos colombianos (COP) como enteros (sin decimales).
+//  - Cantidades de insumos en su unidad base (gramos, mililitros o unidades) como
+//    numeric(14,3): admiten decimales exactos (½ lámina de nori, 2,5 g de ajonjolí).
+//    La app convierte kg, libras, litros, galones y presentaciones de compra a la unidad base.
+//  - Fechas con zona horaria (timestamptz); la app las muestra en hora de Bogotá.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  CASHIER
+  WAITER
+  KITCHEN
+}
+
+enum Unit {
+  GRAM
+  MILLILITER
+  UNIT
+}
+
+enum MovementType {
+  PURCHASE // entrada por compra
+  SALE // salida por venta (automática)
+  SALE_REVERSAL // devolución al cancelar un pedido (automática)
+  ADJUSTMENT // ajuste por conteo físico
+  WASTE // merma / desperdicio
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         Role     @default(WAITER)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  orders    Order[]
+  movements InventoryMovement[]
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  sortOrder Int       @default(0)
+  products  Product[]
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  price       Int
+  available   Boolean  @default(true) // disponible para la venta hoy
+  active      Boolean  @default(true) // false = archivado (borrado lógico)
+  categoryId  String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  category   Category     @relation(fields: [categoryId], references: [id])
+  recipe     RecipeItem[]
+  orderItems OrderItem[]
+
+  @@index([categoryId])
+}
+
+model Ingredient {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  unit      Unit
+  stock     Decimal  @default(0) @db.Decimal(14, 3)
+  minStock  Decimal  @default(0) @db.Decimal(14, 3)
+  // Presentación en que se compra (opcional), p. ej. "Paquete x 50" = 50 und.
+  presentationName String?
+  presentationSize Decimal? @db.Decimal(14, 3)
+  unitCost  Float    @default(0) // COP por unidad base (p. ej. por gramo); double precision
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  recipeItems RecipeItem[]
+  movements   InventoryMovement[]
+}
+
+model RecipeItem {
+  id           String @id @default(cuid())
+  productId    String
+  ingredientId String
+  quantity     Decimal @db.Decimal(14, 3)
+
+  product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@unique([productId, ingredientId])
+}
+
+model InventoryMovement {
+  id           String       @id @default(cuid())
+  ingredientId String
+  type         MovementType
+  quantity     Decimal      @db.Decimal(14, 3) // positivo = entrada, negativo = salida
+  stockAfter   Decimal      @db.Decimal(14, 3)
+  note         String?
+  userId       String
+  orderId      String?
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id])
+  user       User       @relation(fields: [userId], references: [id])
+  order      Order?     @relation(fields: [orderId], references: [id])
+
+  @@index([ingredientId, createdAt])
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  number        Int           @unique @default(autoincrement()) // secuencia de Postgres: sin duplicados entre cajas
+  type          OrderType
+  status        OrderStatus   @default(PENDING)
+  tableNumber   String?
+  customerName  String?
+  customerPhone String?
+  address       String?
+  notes         String?
+  paymentMethod PaymentMethod
+  subtotal      Int
+  deliveryFee   Int           @default(0)
+  total         Int
+  createdById   String
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+
+  createdBy User                @relation(fields: [createdById], references: [id])
+  items     OrderItem[]
+  movements InventoryMovement[]
+
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  productId   String
+  productName String // copia del nombre al momento de la venta
+  unitPrice   Int // copia del precio al momento de la venta
+  quantity    Int
+  notes       String?
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
