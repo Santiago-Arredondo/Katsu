@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/*
+ * Tokens de diseño de Katsu: tinta (nori), salmón como color de marca y un
+ * fondo cálido tipo papel de arroz. Los contrastes de texto cumplen WCAG AA.
+ */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-ink-950: #0f1113;
+  --color-ink-900: #16191d;
+  --color-ink-800: #22262c;
+  --color-ink-700: #343a42;
+
+  --color-paper: #faf7f2;
+
+  --color-brand-50: #fdf3ef;
+  --color-brand-100: #fbe3d9;
+  --color-brand-200: #f6c2ad;
+  --color-brand-500: #e2653f;
+  --color-brand-600: #c8472a; /* 4.9:1 sobre blanco */
+  --color-brand-700: #a53a22;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-paper text-ink-900 antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-600;
+  }
+
+  /* Evita el zoom automático de iOS en campos con texto pequeño. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
