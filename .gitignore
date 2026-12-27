@@ -49,3 +49,6 @@ next-env.d.ts
 /prisma/*.db-journal
 /prisma/*.db-wal
 /prisma/*.db-shm
+
+# Contraseña generada para los usuarios de un codespace
+/.devcontainer/credenciales.txt

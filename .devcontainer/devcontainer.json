@@ -1,0 +1,22 @@
+// Entorno para GitHub Codespaces (y Dev Containers de VS Code): levanta la app
+// con su propia base PostgreSQL. Ver "Compartir con GitHub Codespaces" en el README.
+{
+  "name": "Katsu",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "shutdownAction": "stopCompose",
+  "hostRequirements": { "cpus": 2, "memory": "4gb" },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Katsu", "onAutoForward": "notify" },
+    "5432": { "label": "PostgreSQL", "onAutoForward": "silent" }
+  },
+  // Instala dependencias, crea las tablas y los usuarios (una sola vez).
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  // Compila e inicia la app en modo producción cada vez que el codespace arranca.
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "customizations": {
+    "vscode": { "extensions": ["Prisma.prisma", "dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss"] }
+  }
+}

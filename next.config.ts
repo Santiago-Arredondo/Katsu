@@ -14,12 +14,23 @@ const devOrigins = [
   ...(process.env.DEV_ALLOWED_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean) ?? []),
 ];
 
+/**
+ * Hosts adicionales desde los que se aceptan Server Actions, para proxies que
+ * reenvían con su host interno (p. ej. GitHub Codespaces: "*.app.github.dev").
+ * Separados por comas. Se leen al compilar (next build).
+ */
+const serverActionOrigins =
+  process.env.SERVER_ACTIONS_ALLOWED_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean) ?? [];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   allowedDevOrigins: devOrigins,
   // Imagen autocontenida para desplegar en contenedores (Docker, Cloud Run, etc.).
   output: "standalone",
+  experimental: {
+    serverActions: { allowedOrigins: serverActionOrigins },
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -12,7 +12,9 @@ const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("Falta la variable de entorno DATABASE_URL");
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
-const DEV_PASSWORD = "Katsu2026";
+// SEED_PASSWORD permite otra contraseña (p. ej. aleatoria en Codespaces).
+const DEV_PASSWORD = process.env.SEED_PASSWORD || "Katsu2026";
+if (DEV_PASSWORD.length < 8) throw new Error("SEED_PASSWORD debe tener al menos 8 caracteres");
 
 const USERS: { name: string; email: string; role: Role }[] = [
   { name: "Administrador Katsu", email: "admin@katsu.co", role: "ADMIN" },
