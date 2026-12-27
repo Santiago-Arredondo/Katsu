@@ -1,7 +1,8 @@
 services:
   app:
     image: mcr.microsoft.com/devcontainers/javascript-node:24-bookworm
-    command: sleep infinity
+    # La app es el proceso principal: espera la instalación, compila e inicia.
+    command: ["bash", "-c", "exec bash /workspaces/*/.devcontainer/serve.sh"]
     volumes:
       - ../..:/workspaces:cached
     # Comparte la red con la base: PostgreSQL queda en localhost:5432.

@@ -16,8 +16,8 @@
   },
   // Instala dependencias, crea las tablas y los usuarios (una sola vez).
   "postCreateCommand": "bash .devcontainer/setup.sh",
-  // Compila e inicia la app en modo producción cada vez que el codespace arranca.
-  "postStartCommand": "bash .devcontainer/start.sh",
+  // La app se compila e inicia sola después: es el proceso principal del
+  // contenedor (.devcontainer/serve.sh), así Codespaces no la detiene.
   "customizations": {
     "vscode": { "extensions": ["Prisma.prisma", "dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss"] }
   }
