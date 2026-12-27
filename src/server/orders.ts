@@ -14,6 +14,7 @@ import { round3 } from "@/domain/units";
 import { formatQuantity } from "@/lib/format";
 import { toNumber } from "./decimal";
 import { DomainError } from "./errors";
+import { attachOrderToTable } from "./tables";
 
 export async function createOrder(input: OrderInput, userId: string) {
   return db.$transaction(async (tx) => {
@@ -67,11 +68,16 @@ export async function createOrder(input: OrderInput, userId: string) {
 
     const totals = calculateTotals(lines, input.deliveryFee);
 
+    // Pedido en mesa: se suma a la cuenta abierta de la mesa (o la abre).
+    const table =
+      input.type === "DINE_IN" && input.tableId ? await attachOrderToTable(tx, input.tableId) : null;
+
     const order = await tx.order.create({
       data: {
         type: input.type,
         paymentMethod: input.paymentMethod,
-        tableNumber: input.tableNumber,
+        tableNumber: table ? String(table.tableNumber) : undefined,
+        tableSessionId: table?.sessionId,
         customerName: input.customerName,
         customerPhone: input.customerPhone,
         address: input.address,
@@ -193,6 +199,7 @@ export function getOrder(id: string) {
     include: {
       items: true,
       createdBy: { select: { name: true } },
+      tableSession: { select: { tableId: true } },
     },
   });
 }

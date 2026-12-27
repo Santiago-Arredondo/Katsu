@@ -96,3 +96,10 @@ export const TrashIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
   </Icon>
 );
+
+export const TableIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 9h18M5 9l-1 11M19 9l1 11M8 9v5h8V9" />
+    <path d="M7 5h10" />
+  </Icon>
+);

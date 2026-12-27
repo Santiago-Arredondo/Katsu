@@ -9,5 +9,6 @@ export {
   OrderType,
   PaymentMethod,
   Role,
+  TableStatus,
   Unit,
 } from "@/generated/prisma/enums";

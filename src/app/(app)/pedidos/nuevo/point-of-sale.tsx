@@ -1,14 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MinusIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { FormMessage, SubmitButton, TextAreaField, TextField } from "@/components/ui/form";
+import { FormMessage, SelectField, SubmitButton, TextAreaField, TextField } from "@/components/ui/form";
 import { Card, EmptyState } from "@/components/ui/primitives";
 import { useFormAction } from "@/components/ui/use-form-action";
-import { ORDER_TYPE_LABEL, PAYMENT_LABEL } from "@/domain/labels";
+import { ORDER_TYPE_LABEL, PAYMENT_LABEL, TABLE_STATUS_LABEL } from "@/domain/labels";
 import { calculateTotals } from "@/domain/orders";
-import { OrderType, PaymentMethod } from "@/domain/types";
+import { OrderType, PaymentMethod, type TableStatus } from "@/domain/types";
 import { cn } from "@/lib/cn";
 import { formatCOP } from "@/lib/format";
 import { createOrderAction } from "@/server/actions/orders";
@@ -22,8 +23,17 @@ type MenuProduct = {
 };
 type MenuCategory = { id: string; name: string; products: MenuProduct[] };
 type CartLine = { product: MenuProduct; quantity: number; notes: string };
+type TableOption = { id: string; number: number; seats: number; zone: string | null; status: TableStatus };
 
-export function PointOfSale({ menu }: { menu: MenuCategory[] }) {
+export function PointOfSale({
+  menu,
+  tables,
+  initialTableId,
+}: {
+  menu: MenuCategory[];
+  tables: TableOption[];
+  initialTableId?: string;
+}) {
   const [categoryId, setCategoryId] = useState<string | "all">("all");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -248,7 +258,29 @@ export function PointOfSale({ menu }: { menu: MenuCategory[] }) {
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             {type === "DINE_IN" && (
-              <TextField label="Número de mesa" name="tableNumber" inputMode="numeric" error={errors.tableNumber} className="col-span-2" />
+              tables.length > 0 ? (
+                <SelectField
+                  label="Mesa"
+                  name="tableId"
+                  placeholder="Selecciona la mesa"
+                  defaultValue={initialTableId ?? ""}
+                  options={tables.map((t) => ({
+                    value: t.id,
+                    label: `Mesa ${t.number}${t.zone ? ` · ${t.zone}` : ""} · ${TABLE_STATUS_LABEL[t.status]}`,
+                  }))}
+                  hint="Si la mesa está ocupada, el pedido se suma a su cuenta."
+                  error={errors.tableId}
+                  className="col-span-2"
+                />
+              ) : (
+                <p className="col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  No hay mesas configuradas.{" "}
+                  <Link href="/mesas" className="font-medium underline">
+                    Ve a Mesas
+                  </Link>{" "}
+                  para crearlas.
+                </p>
+              )
             )}
             {type !== "DINE_IN" && (
               <>

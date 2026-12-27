@@ -11,12 +11,21 @@ describe("permisos por rol", () => {
       expect(can(role, "users:manage")).toBe(false);
       expect(can(role, "products:manage")).toBe(false);
       expect(can(role, "inventory:manage")).toBe(false);
+      expect(can(role, "tables:manage")).toBe(false);
     }
   });
 
   it("cocina no crea pedidos pero sí registra movimientos de inventario", () => {
     expect(can("KITCHEN", "orders:create")).toBe(false);
     expect(can("KITCHEN", "inventory:move")).toBe(true);
+  });
+
+  it("caja y meseros atienden las mesas; cocina no las ve", () => {
+    for (const role of ["CASHIER", "WAITER"] as const) {
+      expect(can(role, "tables:view")).toBe(true);
+      expect(can(role, "tables:operate")).toBe(true);
+    }
+    expect(can("KITCHEN", "tables:view")).toBe(false);
   });
 
   it("el mesero no ve inventario", () => {

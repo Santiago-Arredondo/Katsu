@@ -53,8 +53,11 @@ export async function SidebarNav() {
 
 export async function BottomNav() {
   const { items } = await visibleItems();
-  // "Equipo" se ofrece desde el perfil en móvil para no saturar la barra.
-  return <BottomLinks items={items.filter((i) => i.key !== "users").slice(0, 5)} />;
+  // Máximo 5 accesos: "Equipo" se ofrece desde el perfil y, si aún sobran,
+  // "Inicio" queda en el logo de la cabecera.
+  let bottom = items.filter((i) => i.key !== "users");
+  if (bottom.length > 5) bottom = bottom.filter((i) => i.key !== "home");
+  return <BottomLinks items={bottom.slice(0, 5)} />;
 }
 
 export async function MobileUserMenu() {

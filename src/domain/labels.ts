@@ -4,6 +4,7 @@ import type {
   OrderType,
   PaymentMethod,
   Role,
+  TableStatus,
   Unit,
 } from "./types";
 
@@ -47,6 +48,12 @@ export const ORDER_TYPE_LABEL: Record<OrderType, string> = {
   DINE_IN: "Mesa",
   TAKEAWAY: "Para llevar",
   DELIVERY: "Domicilio",
+};
+
+export const TABLE_STATUS_LABEL: Record<TableStatus, string> = {
+  FREE: "Libre",
+  OCCUPIED: "Ocupada",
+  RESERVED: "Reservada",
 };
 
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {

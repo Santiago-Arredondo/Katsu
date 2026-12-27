@@ -8,6 +8,7 @@ import { orderSchema, type OrderInput } from "@/lib/validation";
 import { DomainError } from "./errors";
 import { registerMovement } from "./inventory";
 import { changeOrderStatus, createOrder } from "./orders";
+import { attachOrderToTable, changeTableStatus, createTable, getFloor, getTableDetail, setTableActive } from "./tables";
 import { createUser, updateUser } from "./users";
 
 let adminId: string;
@@ -18,7 +19,7 @@ let roll: string;
 async function resetDatabase() {
   // RESTART IDENTITY reinicia la secuencia del número de pedido.
   await db.$executeRawUnsafe(
-    'TRUNCATE "InventoryMovement", "OrderItem", "Order", "RecipeItem", "Product", "Category", "Ingredient", "User" RESTART IDENTITY CASCADE',
+    'TRUNCATE "InventoryMovement", "OrderItem", "Order", "TableSession", "DiningTable", "RecipeItem", "Product", "Category", "Ingredient", "User" RESTART IDENTITY CASCADE',
   );
 }
 
@@ -203,5 +204,116 @@ describe("updateUser", () => {
     await expect(
       updateUser(adminId, { name: "Admin", email: "admin@test.co", role: "ADMIN", active: false }, adminId),
     ).rejects.toThrow(/propio rol/);
+  });
+});
+
+describe("mesas", () => {
+  const dineIn = (tableId: string, quantity = 1): OrderInput =>
+    orderSchema.parse({ type: "DINE_IN", paymentMethod: "CASH", tableId, items: [{ productId: roll, quantity }] });
+  const deliver = async (orderId: string) => {
+    const admin = { id: adminId, role: "ADMIN" as const };
+    for (const s of ["PREPARING", "READY", "DELIVERED"] as const) await changeOrderStatus(orderId, s, admin);
+  };
+  const tableOf = (id: string) => db.diningTable.findUniqueOrThrow({ where: { id } });
+
+  it("el primer pedido ocupa la mesa y los siguientes se suman a la misma cuenta", async () => {
+    const table = await createTable({ number: 4, seats: 4 });
+    const first = await createOrder(dineIn(table.id), adminId);
+    const second = await createOrder(dineIn(table.id, 2), adminId);
+
+    expect((await tableOf(table.id)).status).toBe("OCCUPIED");
+    expect(first.tableNumber).toBe("4");
+    expect(second.tableSessionId).toBe(first.tableSessionId);
+
+    const detail = await getTableDetail(table.id);
+    expect(detail?.orders).toHaveLength(2);
+    expect(detail?.summary.total).toBe(87000);
+  });
+
+  it("no se libera con pedidos sin entregar; al liberarla se cierra la cuenta", async () => {
+    const table = await createTable({ number: 1, seats: 2 });
+    const order = await createOrder(dineIn(table.id), adminId);
+
+    await expect(changeTableStatus({ tableId: table.id, from: "OCCUPIED", to: "FREE" })).rejects.toThrow(
+      /pedidos sin entregar/,
+    );
+    expect((await tableOf(table.id)).status).toBe("OCCUPIED");
+
+    await deliver(order.id);
+    await changeTableStatus({ tableId: table.id, from: "OCCUPIED", to: "FREE" });
+    expect((await tableOf(table.id)).status).toBe("FREE");
+    expect(await db.tableSession.count({ where: { tableId: table.id, closedAt: null } })).toBe(0);
+
+    // La siguiente visita abre una cuenta nueva, que empieza en cero.
+    const next = await createOrder(dineIn(table.id), adminId);
+    expect(next.tableSessionId).not.toBe(order.tableSessionId);
+    expect((await getTableDetail(table.id))?.summary.total).toBe(29000);
+  });
+
+  it("los pedidos cancelados no bloquean ni suman en la cuenta", async () => {
+    const table = await createTable({ number: 2, seats: 4 });
+    const order = await createOrder(dineIn(table.id), adminId);
+    await changeOrderStatus(order.id, "CANCELLED", { id: adminId, role: "ADMIN" });
+
+    expect((await getTableDetail(table.id))?.summary.total).toBe(0);
+    await changeTableStatus({ tableId: table.id, from: "OCCUPIED", to: "FREE" });
+    expect((await tableOf(table.id)).status).toBe("FREE");
+  });
+
+  it("reservar, y al llegar la reserva el pedido ocupa la mesa y borra la nota", async () => {
+    const table = await createTable({ number: 6, seats: 6 });
+    await changeTableStatus({ tableId: table.id, from: "FREE", to: "RESERVED", reservationNote: "Laura · 8 p. m." });
+    expect((await tableOf(table.id)).reservationNote).toBe("Laura · 8 p. m.");
+
+    await createOrder(dineIn(table.id), adminId);
+    const after = await tableOf(table.id);
+    expect(after.status).toBe("OCCUPIED");
+    expect(after.reservationNote).toBeNull();
+  });
+
+  it("rechaza el cambio si otra persona ya cambió la mesa", async () => {
+    const table = await createTable({ number: 3, seats: 4 });
+    await changeTableStatus({ tableId: table.id, from: "FREE", to: "OCCUPIED" });
+    // Otro mesero, con la pantalla desactualizada, intenta reservarla.
+    await expect(
+      changeTableStatus({ tableId: table.id, from: "FREE", to: "RESERVED", reservationNote: "Juan" }),
+    ).rejects.toThrow(/otra persona/);
+    await expect(changeTableStatus({ tableId: table.id, from: "OCCUPIED", to: "RESERVED", reservationNote: "x" })).rejects.toThrow(
+      /no es válido/,
+    );
+  });
+
+  it("dos pedidos simultáneos en una mesa libre comparten una sola cuenta", async () => {
+    const table = await createTable({ number: 8, seats: 4 });
+    const [a, b] = await Promise.all([createOrder(dineIn(table.id), adminId), createOrder(dineIn(table.id), adminId)]);
+    expect(a.tableSessionId).toBe(b.tableSessionId);
+    expect(await db.tableSession.count({ where: { tableId: table.id } })).toBe(1);
+  });
+
+  it("si el pedido falla por stock, la mesa sigue libre", async () => {
+    const table = await createTable({ number: 9, seats: 4 });
+    await expect(createOrder(dineIn(table.id, 4), adminId)).rejects.toThrow(/Stock insuficiente/);
+    expect((await tableOf(table.id)).status).toBe("FREE");
+    expect(await db.tableSession.count()).toBe(0);
+  });
+
+  it("no se pide en mesas desactivadas ni se desactiva una mesa ocupada", async () => {
+    const table = await createTable({ number: 10, seats: 4 });
+    const other = await createTable({ number: 11, seats: 4 });
+    await setTableActive(table.id, false);
+    await expect(createOrder(dineIn(table.id), adminId)).rejects.toThrow(/desactivada/);
+
+    await createOrder(dineIn(other.id), adminId);
+    await expect(setTableActive(other.id, false)).rejects.toThrow(/mesa libre/);
+    expect((await getFloor()).map((t) => t.number)).toEqual([11]);
+  });
+
+  it("un número de mesa repetido se rechaza", async () => {
+    await createTable({ number: 5, seats: 4 });
+    await expect(createTable({ number: 5, seats: 2 })).rejects.toThrow();
+  });
+
+  it("attachOrderToTable rechaza mesas inexistentes", async () => {
+    await expect(db.$transaction((tx) => attachOrderToTable(tx, "no-existe"))).rejects.toThrow(DomainError);
   });
 });
