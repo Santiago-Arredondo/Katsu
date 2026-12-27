@@ -50,6 +50,12 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum TableStatus {
+  FREE // libre
+  OCCUPIED // con clientes: tiene una cuenta abierta
+  RESERVED // apartada para una reserva
+}
+
 enum PaymentMethod {
   CASH
   CARD
@@ -97,25 +103,25 @@ model Product {
 }
 
 model Ingredient {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  unit      Unit
-  stock     Decimal  @default(0) @db.Decimal(14, 3)
-  minStock  Decimal  @default(0) @db.Decimal(14, 3)
+  id               String   @id @default(cuid())
+  name             String   @unique
+  unit             Unit
+  stock            Decimal  @default(0) @db.Decimal(14, 3)
+  minStock         Decimal  @default(0) @db.Decimal(14, 3)
   // Presentación en que se compra (opcional), p. ej. "Paquete x 50" = 50 und.
   presentationName String?
   presentationSize Decimal? @db.Decimal(14, 3)
-  unitCost  Float    @default(0) // COP por unidad base (p. ej. por gramo); double precision
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  unitCost         Float    @default(0) // COP por unidad base (p. ej. por gramo); double precision
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
 
   recipeItems RecipeItem[]
   movements   InventoryMovement[]
 }
 
 model RecipeItem {
-  id           String @id @default(cuid())
+  id           String  @id @default(cuid())
   productId    String
   ingredientId String
   quantity     Decimal @db.Decimal(14, 3)
@@ -145,28 +151,31 @@ model InventoryMovement {
 }
 
 model Order {
-  id            String        @id @default(cuid())
-  number        Int           @unique @default(autoincrement()) // secuencia de Postgres: sin duplicados entre cajas
-  type          OrderType
-  status        OrderStatus   @default(PENDING)
-  tableNumber   String?
-  customerName  String?
-  customerPhone String?
-  address       String?
-  notes         String?
-  paymentMethod PaymentMethod
-  subtotal      Int
-  deliveryFee   Int           @default(0)
-  total         Int
-  createdById   String
-  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+  id             String        @id @default(cuid())
+  number         Int           @unique @default(autoincrement()) // secuencia de Postgres: sin duplicados entre cajas
+  type           OrderType
+  status         OrderStatus   @default(PENDING)
+  tableNumber    String? // copia del número de mesa al momento del pedido
+  tableSessionId String? // cuenta de la mesa a la que pertenece (pedidos en mesa)
+  customerName   String?
+  customerPhone  String?
+  address        String?
+  notes          String?
+  paymentMethod  PaymentMethod
+  subtotal       Int
+  deliveryFee    Int           @default(0)
+  total          Int
+  createdById    String
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
 
-  createdBy User                @relation(fields: [createdById], references: [id])
-  items     OrderItem[]
-  movements InventoryMovement[]
+  createdBy    User                @relation(fields: [createdById], references: [id])
+  tableSession TableSession?       @relation(fields: [tableSessionId], references: [id])
+  items        OrderItem[]
+  movements    InventoryMovement[]
 
   @@index([status, createdAt])
+  @@index([tableSessionId])
 }
 
 model OrderItem {
@@ -182,4 +191,35 @@ model OrderItem {
   product Product @relation(fields: [productId], references: [id])
 
   @@index([orderId])
+}
+
+/// Mesa del salón. El estado se cambia con actualizaciones condicionales
+/// (bloqueo optimista) para que dos meseros no la ocupen o liberen a la vez.
+model DiningTable {
+  id              String      @id @default(cuid())
+  number          Int         @unique
+  seats           Int         @default(4)
+  zone            String? // p. ej. "Salón", "Terraza", "Barra"
+  status          TableStatus @default(FREE)
+  statusSince     DateTime?   @db.Timestamptz(3) // desde cuándo está ocupada o reservada
+  reservationNote String? // a nombre de quién y a qué hora
+  active          Boolean     @default(true)
+  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @db.Timestamptz(3)
+
+  sessions TableSession[]
+}
+
+/// Cuenta de una mesa: se abre al sentar a los clientes (o con el primer pedido)
+/// y se cierra al liberar la mesa. Agrupa todos los pedidos de esa visita.
+model TableSession {
+  id       String    @id @default(cuid())
+  tableId  String
+  openedAt DateTime  @default(now()) @db.Timestamptz(3)
+  closedAt DateTime? @db.Timestamptz(3)
+
+  table  DiningTable @relation(fields: [tableId], references: [id])
+  orders Order[]
+
+  @@index([tableId, closedAt])
 }

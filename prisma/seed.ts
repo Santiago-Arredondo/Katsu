@@ -1,7 +1,7 @@
 /**
  * Datos de ejemplo para desarrollo: usuarios por rol, menú base de sushi y
  * poke, insumos con recetas. Ejecutar con `npm run db:seed`.
- * Es idempotente para usuarios, categorías, insumos y productos (upsert por nombre/correo).
+ * Es idempotente para usuarios, categorías, insumos, productos y mesas (upsert por nombre/correo/número).
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
@@ -140,6 +140,20 @@ const MENU: {
   },
 ];
 
+// Mesas: [número, puestos, zona]
+const TABLES: [number, number, string][] = [
+  [1, 2, "Salón"],
+  [2, 2, "Salón"],
+  [3, 4, "Salón"],
+  [4, 4, "Salón"],
+  [5, 4, "Salón"],
+  [6, 6, "Salón"],
+  [7, 2, "Barra"],
+  [8, 2, "Barra"],
+  [9, 4, "Terraza"],
+  [10, 4, "Terraza"],
+];
+
 async function main() {
   const passwordHash = await bcrypt.hash(DEV_PASSWORD, 12);
   for (const u of USERS) {
@@ -203,6 +217,10 @@ async function main() {
         },
       });
     }
+  }
+
+  for (const [number, seats, zone] of TABLES) {
+    await db.diningTable.upsert({ where: { number }, update: {}, create: { number, seats, zone } });
   }
 
   console.log("Datos de ejemplo cargados.");

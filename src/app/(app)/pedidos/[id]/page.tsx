@@ -84,7 +84,20 @@ async function OrderDetail({ params, searchParams }: PageProps<"/pedidos/[id]">)
           <Card className="p-5">
             <dl className="space-y-3 text-sm">
               <Info label="Tipo" value={ORDER_TYPE_LABEL[order.type]} />
-              {order.tableNumber && <Info label="Mesa" value={order.tableNumber} />}
+              {order.tableNumber && (
+                <Info
+                  label="Mesa"
+                  value={
+                    order.tableSession ? (
+                      <Link href={`/mesas/${order.tableSession.tableId}`} className="text-brand-700 underline">
+                        Mesa {order.tableNumber} · ver cuenta
+                      </Link>
+                    ) : (
+                      order.tableNumber
+                    )
+                  }
+                />
+              )}
               {order.customerName && <Info label="Cliente" value={order.customerName} />}
               {order.customerPhone && (
                 <Info

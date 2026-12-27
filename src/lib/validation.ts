@@ -5,6 +5,7 @@ import {
   OrderType,
   PaymentMethod,
   Role,
+  TableStatus,
   Unit,
 } from "@/domain/types";
 
@@ -206,7 +207,7 @@ export const orderSchema = z
   .object({
     type: z.enum(OrderType, "Selecciona el tipo de pedido"),
     paymentMethod: z.enum(PaymentMethod, "Selecciona el medio de pago"),
-    tableNumber: optionalText(10),
+    tableId: optionalText(40),
     customerName: optionalText(80),
     customerPhone: phone,
     address: optionalText(200),
@@ -218,8 +219,8 @@ export const orderSchema = z
       .max(50, "El pedido tiene demasiados productos"),
   })
   .superRefine((o, ctx) => {
-    if (o.type === "DINE_IN" && !o.tableNumber) {
-      ctx.addIssue({ code: "custom", path: ["tableNumber"], message: "Indica la mesa" });
+    if (o.type === "DINE_IN" && !o.tableId) {
+      ctx.addIssue({ code: "custom", path: ["tableId"], message: "Selecciona la mesa" });
     }
     if (o.type === "DELIVERY") {
       if (!o.customerName)
@@ -232,8 +233,27 @@ export const orderSchema = z
   })
   .transform((o) => ({
     ...o,
-    // El domicilio sólo aplica a pedidos a domicilio.
+    // La mesa sólo aplica a pedidos en mesa y el domicilio sólo a domicilios.
+    tableId: o.type === "DINE_IN" ? o.tableId : undefined,
     deliveryFee: o.type === "DELIVERY" ? o.deliveryFee : 0,
   }));
 
 export type OrderInput = z.infer<typeof orderSchema>;
+
+// ---------- Mesas ----------
+
+export const tableSchema = z.object({
+  number: intFromForm("El número de mesa", { min: 1, max: 999 }),
+  seats: intFromForm("El número de puestos", { min: 1, max: 40 }),
+  zone: optionalText(40),
+});
+
+export type TableInput = z.infer<typeof tableSchema>;
+
+/** Cambio de estado de una mesa. `from` es el estado que vio el usuario (bloqueo optimista). */
+export const tableStatusSchema = z.object({
+  tableId: z.string().min(1),
+  from: z.enum(TableStatus),
+  to: z.enum(TableStatus),
+  reservationNote: optionalText(80),
+});

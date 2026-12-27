@@ -13,7 +13,7 @@ describe("orderSchema", () => {
   it("exige mesa en pedidos de mesa", () => {
     const r = orderSchema.safeParse({ type: "DINE_IN", paymentMethod: "CASH", items: [item] });
     expect(r.success).toBe(false);
-    expect(r.error?.issues[0].path).toEqual(["tableNumber"]);
+    expect(r.error?.issues[0].path).toEqual(["tableId"]);
   });
 
   it("exige cliente, teléfono y dirección en domicilios", () => {
@@ -48,12 +48,17 @@ describe("orderSchema", () => {
     const r = orderSchema.parse({
       type: "DINE_IN",
       paymentMethod: "CASH",
-      tableNumber: "4",
+      tableId: "mesa-4",
       notes: "   ",
       items: [item],
     });
     expect(r.notes).toBeUndefined();
-    expect(r.tableNumber).toBe("4");
+    expect(r.tableId).toBe("mesa-4");
+  });
+
+  it("descarta la mesa si el pedido no es en mesa", () => {
+    const r = orderSchema.parse({ type: "TAKEAWAY", paymentMethod: "CASH", tableId: "mesa-4", items: [item] });
+    expect(r.tableId).toBeUndefined();
   });
 });
 

@@ -10,6 +10,7 @@ import {
   HomeIcon,
   MenuBookIcon,
   ReceiptIcon,
+  TableIcon,
   UsersIcon,
 } from "../icons";
 import type { NavItem, NavKey } from "./nav-items";
@@ -17,6 +18,7 @@ import type { NavItem, NavKey } from "./nav-items";
 const ICONS: Record<NavKey, ComponentType<SVGProps<SVGSVGElement>>> = {
   home: HomeIcon,
   orders: ReceiptIcon,
+  tables: TableIcon,
   kitchen: FlameIcon,
   products: MenuBookIcon,
   inventory: BoxIcon,

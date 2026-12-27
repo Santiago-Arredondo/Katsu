@@ -1,6 +1,6 @@
 # Katsu · Gestión
 
-Aplicación interna para gestionar **Katsu Sushi & Poke**: pedidos y punto de venta, vista de cocina, menú con recetas, inventario de insumos y equipo con roles. Es responsive: funciona en el computador de caja, en una tablet en cocina y en el celular de los meseros.
+Aplicación interna para gestionar **Katsu Sushi & Poke**: pedidos y punto de venta, mapa de mesas, vista de cocina, menú con recetas, inventario de insumos y equipo con roles. Es responsive: funciona en el computador de caja, en una tablet en cocina y en el celular de los meseros.
 
 ## Funcionalidades
 
@@ -8,6 +8,7 @@ Aplicación interna para gestionar **Katsu Sushi & Poke**: pedidos y punto de ve
 | --- | --- |
 | **Inicio** | Ventas del día, número de pedidos, ticket promedio, pedidos en curso, productos más vendidos e insumos por reabastecer. |
 | **Pedidos / punto de venta** | Pedidos para mesa, para llevar o a domicilio, con notas por producto, medio de pago y valor del domicilio. Historial con filtros por estado y paginación. |
+| **Mesas** | Mapa del salón por zonas (Salón, Barra, Terraza…) con cada mesa libre, ocupada o reservada, el tiempo que lleva ocupada, el valor de su cuenta y los pedidos en cocina o listos para llevar. Se actualiza solo cada 20 s. Desde una mesa se toman pedidos, se ocupa sin pedido, se reserva a nombre de alguien y se cierra la cuenta. |
 | **Cocina** | Tablero Pendiente → En preparación → Listo, con el tiempo de espera de cada pedido. Se actualiza solo cada 15 s. |
 | **Menú** | Categorías, productos, precios, disponibilidad (agotado/disponible) y **receta por porción** (p. ej. 150 g de arroz, 60 g de salmón, 1 lámina de nori), visible en la lista del menú, con costo estimado y margen bruto. Los productos se archivan sin perder el historial de ventas. |
 | **Inventario** | Insumos medidos en gramos, mililitros o unidades, con decimales (½ lámina de nori, 2,5 g de ajonjolí). Compras, mermas y ajustes en **g, kg, libras, ml, litros, galones o la presentación del proveedor** ("Bulto 25 kg", "Paquete x 50"). Costo por kg, L o unidad, con promedio ponderado. Alertas de stock mínimo, historial de movimientos y valor del inventario. |
@@ -20,6 +21,9 @@ Aplicación interna para gestionar **Katsu Sushi & Poke**: pedidos y punto de ve
 - Al **cancelar un pedido** los insumos vuelven al inventario.
 - Los precios y nombres se guardan en cada pedido, así que cambiar el menú no altera los pedidos anteriores.
 - Los estados siguen un flujo fijo: no se puede saltar pasos ni reabrir un pedido entregado o cancelado.
+- Cada vez que se ocupa una mesa se abre una **cuenta**. Todos los pedidos de esa visita se suman a la misma cuenta, aunque se hagan en momentos distintos. Los pedidos cancelados no suman.
+- El primer pedido en una mesa libre o reservada la ocupa automáticamente. La mesa sólo se libera, cerrando la cuenta, cuando ya no tiene pedidos sin entregar.
+- Si dos meseros cambian la misma mesa a la vez, sólo uno lo logra; el otro recibe un aviso para recargar.
 
 ### Roles
 
@@ -30,6 +34,8 @@ Aplicación interna para gestionar **Katsu Sushi & Poke**: pedidos y punto de ve
 | Preparar / marcar listo | ✅ | — | — | ✅ |
 | Marcar entregado | ✅ | ✅ | ✅ | — |
 | Cancelar pedidos | ✅ | ✅ | — | — |
+| Ver mesas, ocupar, reservar y liberar | ✅ | ✅ | ✅ | — |
+| Configurar mesas (número, puestos, zona) | ✅ | — | — | — |
 | Ver inventario | ✅ | ✅ | — | ✅ |
 | Registrar compras y mermas | ✅ | — | — | ✅ |
 | Gestionar menú, insumos, costos y equipo | ✅ | — | — | — |
