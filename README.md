@@ -80,6 +80,21 @@ Abre la dirección "Network" que muestra `npm run dev` (p. ej. `http://192.168.1
 
 > Las pruebas **borran** la base `TEST_DATABASE_URL` en cada ejecución; por seguridad se niegan a correr si su nombre no termina en `_test`.
 
+## Compartir con GitHub Codespaces
+
+Para mostrar la app o probarla sin instalar nada, GitHub la puede levantar en la nube con su propia base de datos:
+
+1. En GitHub, en la página del repositorio: **Code → Codespaces → Create codespace on main**.
+2. Espera a que termine la instalación (unos 3-5 minutos la primera vez). En la terminal aparece la contraseña de los usuarios, generada al azar para ese codespace; también queda en `.devcontainer/credenciales.txt`.
+3. Cuando la app termine de compilar, abre la pestaña **Ports**, busca el puerto **3000 (Katsu)** y abre la dirección `https://…-3000.app.github.dev`.
+4. Para compartirla con otra persona: clic derecho sobre el puerto 3000 → **Port Visibility → Public**, y envíale la dirección y la contraseña.
+
+Tenlo en cuenta:
+
+- Es para demostraciones y pruebas, no para operar el restaurante. El codespace se apaga tras 30 minutos sin uso y, al apagarse, la dirección deja de funcionar hasta que lo vuelvas a encender desde GitHub (los datos se conservan).
+- El plan gratuito de GitHub incluye unas 60 horas al mes de un codespace de 2 núcleos. Apágalo o bórralo cuando no lo uses en **github.com/codespaces**.
+- Cada codespace tiene su propia base de datos, separada de la de tu equipo y de la de producción.
+
 ## Subir a la nube
 
 1. **Base de datos PostgreSQL administrada** (Neon, Supabase, Railway, Render, AWS RDS, Google Cloud SQL…). Copia su cadena de conexión (normalmente termina en `?sslmode=require`).
@@ -95,6 +110,12 @@ Abre la dirección "Network" que muestra `npm run dev` (p. ej. `http://192.168.1
    docker build -t katsu .
    docker run -p 3000:3000 -e DATABASE_URL=… -e SESSION_SECRET=… katsu
    ```
+
+### Hostinger
+
+Katsu necesita Node.js y PostgreSQL. Los planes de hosting compartido o "Cloud" de Hostinger sólo ofrecen MySQL, así que se necesita un **VPS** (los planes KVM), donde se instala Docker y se ejecuta la app con su base. Otra opción es usar el VPS sólo para la app y una base PostgreSQL administrada (Neon, Supabase…).
+
+Si la app queda detrás de un proxy que reenvía las peticiones con su propio host (en lugar del dominio público), define `SERVER_ACTIONS_ALLOWED_ORIGINS` con el dominio antes de compilar; si no, los formularios se rechazan como petición de otro origen.
 
 La cookie de sesión se marca `secure` automáticamente cuando la app se sirve por HTTPS, como ocurre en todos esos proveedores.
 
